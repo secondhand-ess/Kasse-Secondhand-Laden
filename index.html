@@ -1183,7 +1183,7 @@ function pdfAbrechnung(p){const J=pdfLib();if(!J)return;const s=stats(p),it=item
 /* ---------- Start ---------- */
 function setSync(on,txt){S.localOk=on;S.localTxt=txt;renderSync()}
 function renderSync(){const dot=$("#syncDot"),t=$("#syncTxt");dot.className="dot";
-  if(ghCfg()){const gl=lsGet("shk-gh-last");const m={ok:["on","Gesichert"+(gl?", "+new Date(gl).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr":"")],
+  if(ghCfg()){const gl=lsGet("shk-gh-last");const m={ok:["on","Gesichert"+(gl?" am "+new Date(gl).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"})+", "+new Date(gl).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr":"")],
       pending:["warn","Speichert …"],check:["warn","Verbinde …"],offline:["warn","Offline, wird nachgeholt"],err:["warn","Neuer Versuch folgt"],
       auth:["bad","Bitte Einstellungen prüfen"],conflict:["bad","Bitte Einstellungen prüfen"]}[GH.state]||["warn","Speichert …"];
     dot.classList.add(m[0]);t.textContent=m[1]}
