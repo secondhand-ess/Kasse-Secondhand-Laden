@@ -575,6 +575,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .banner{padding:12px 14px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-weight:700;margin-bottom:16px}
 .ok-box{background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .ok-box .btns button{color:var(--ink)}
+.ok-box .btns button.pri{color:var(--accent-ink)}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-weight:700;max-width:calc(100% - 32px);z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .sheet-bg{position:fixed;inset:0;background:rgba(15,20,40,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
 @media (min-width:700px){.sheet-bg{align-items:center;padding-bottom:16px}}
@@ -746,8 +747,8 @@ function kSum(){const s=S.cart.reduce((a,c)=>a+(+c.vk||0),0);$("#k-sum").textCon
   const tg=$("#k-dealtog");tg.hidden=!S.cart.length;tg.textContent=S.dealOpen?"Verhandeln schließen":"Preis verhandelt?";tg.setAttribute("aria-expanded",S.dealOpen?"true":"false");
   $("#k-dealwrap").hidden=!(S.dealOpen&&S.cart.length)}
 function kLast(){const box=$("#k-last");if(!box)return;const b=S.last;if(!b){box.innerHTML="";return}
-  box.innerHTML=`<div class="ok-box"><b>Verkauf gebucht · Quittung ${h(b.nr)} · ${eur(b.summe)}</b><div class="btns"><button class="b sm" id="k-pdf">Quittung als PDF</button><button class="b sm" id="k-show">Quittung anzeigen</button></div></div>`;
-  $("#k-pdf").onclick=()=>pdfQuittung(b);$("#k-show").onclick=()=>{S.qDetail=b.id;go("belege")}}
+  box.innerHTML=`<div class="ok-box"><b>Verkauf gebucht · Quittung ${h(b.nr)} · ${eur(b.summe)}</b><div class="btns"><button class="b sm pri" id="k-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Quittung drucken</button><button class="b sm" id="k-pdf">Als PDF</button><button class="b sm" id="k-show">Quittung anzeigen</button></div></div>`;
+  $("#k-print").onclick=()=>printQuittung(b);$("#k-pdf").onclick=()=>pdfQuittung(b);$("#k-show").onclick=()=>{S.qDetail=b.id;go("belege")}}
 function belegNr(d){const p=n=>String(n).padStart(2,"0");return `${String(d.getFullYear()).slice(2)}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
 async function finishSale(){if(!S.cart.length)return;
   for(const c of S.cart){const x=findItem(c.nr,c.pos);if(!x||x.status!=="offen"){toast(`${c.code} ist nicht mehr verfügbar. Bitte aus dem Warenkorb nehmen.`);return}}
@@ -1060,9 +1061,9 @@ function qRender(){const root=$("#q-root");if(!root)return;
   if(b){root.innerHTML=`<button class="back" id="q-back">‹ Alle Quittungen</button>
     <div class="grid2"><div class="receipt">${receiptHtml(b)}</div>
     <div class="panel"><h3>Quittung ${h(b.nr)}</h3>${b.storniert?pill("storno","Storniert"):""}${b.id===BUCH_ID?`<div>${pill("vor","Vor dem Kassensystem verkauft")}</div><p class="hint">Hier stehen alle Teile, die laut Buch schon verkauft waren, bevor es die Kasse gab.</p>`:""}
-      <div class="btns"><button class="b pri" id="q-pdf">Als PDF speichern</button>${!b.storniert?`<button class="b danger" id="q-storno">Stornieren</button>`:""}</div>
+      <div class="btns"><button class="b pri" id="q-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Quittung drucken</button><button class="b" id="q-pdf">Als PDF speichern</button>${!b.storniert?`<button class="b danger" id="q-storno">Stornieren</button>`:""}</div>
       <p class="hint">Stornieren legt alle Teile dieser Quittung wieder in den Laden.</p></div></div>`;
-    $("#q-back").onclick=()=>{S.qDetail=null;qRender()};$("#q-pdf").onclick=()=>pdfQuittung(b);
+    $("#q-back").onclick=()=>{S.qDetail=null;qRender()};$("#q-print").onclick=()=>printQuittung(b);$("#q-pdf").onclick=()=>pdfQuittung(b);
     const st=$("#q-storno");if(st)st.onclick=e=>arm(e.currentTarget,()=>storno(b));return}
   S.qDetail=null;
   if(!S.belege.length){root.innerHTML=`<div class="tablewrap"><div class="empty">Noch keine Verkäufe. Jeder Verkauf an der Kasse erzeugt hier eine Quittung.</div></div>`;return}
@@ -1078,6 +1079,19 @@ function receiptHtml(b){return `<div style="text-align:center"><b>${h(S.settings
   ${(()=>{const o=b.items.reduce((a,i)=>a+(+i.preis||0),0),d=Math.round((o-b.summe)*100)/100;return d>0?`<div class="rl"><span>Nachlass</span><span>${eur(d)}</span></div>`:""})()}
   <div class="rl"><b>Summe</b><b>${eur(b.summe)}</b></div>${b.gegeben?`<div class="rl"><span>Gegeben</span><span>${eur(b.gegeben)}</span></div><div class="rl"><span>Zurück</span><span>${eur(b.gegeben-b.summe)}</span></div>`:""}
   <hr><div style="text-align:center" class="muted">Vielen Dank für deinen Einkauf!</div>`}
+function printQuittung(b){
+  const old=document.getElementById("print-frame");if(old)old.remove();
+  const f=document.createElement("iframe");f.id="print-frame";f.setAttribute("aria-hidden","true");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(f);
+  const css=`@page{size:80mm 200mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#000}
+    body{width:72mm;margin:0 auto;padding:3mm 0 6mm;font:12px/1.35 Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    b{font-weight:700}.muted{color:#000;font-size:11px}.rl{display:flex;justify-content:space-between;gap:3mm;margin:1mm 0}.rl>span:first-child{min-width:0;overflow-wrap:anywhere}.rl>span:last-child,.rl>b:last-child{white-space:nowrap}
+    hr{border:0;border-top:1px dashed #000;margin:2mm 0}.vorhint{border:1px solid #000;text-align:center;font-weight:700;padding:1mm;margin:1mm 0}
+    .head b{font-size:15px}`;
+  const d=f.contentDocument;d.open();d.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Quittung ${h(b.nr)}</title><style>${css}</style></head><body><div class="head">${receiptHtml(b)}</div>${b.storniert?'<div class="vorhint">STORNIERT</div>':""}</body></html>`);d.close();
+  const go=()=>{try{const px=d.body.scrollHeight,mm=Math.ceil(px*25.4/96)+4;const st=d.createElement("style");st.textContent=`@page{size:80mm ${mm}mm;margin:0}`;d.head.appendChild(st)}catch(e){}
+    try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast("Drucken hat nicht geklappt. Speichere die Quittung als PDF und drucke sie von dort.")}setTimeout(()=>f.remove(),60000)};
+  if(d.readyState==="complete")setTimeout(go,50);else f.onload=go}
 async function storno(b){const byP={};for(const i of b.items){const x=findItem(i.nr,i.pos);if(x&&x.beleg===b.nr)(byP[i.nr]=byP[i.nr]||{})[i.pos]={status:"offen",vk:null,vkAm:null,beleg:null,ausgezahlt:false}}
   try{for(const nr of Object.keys(byP))await write(()=>db.doc("personen/"+nr).update({items:byP[nr]}));await write(()=>db.doc("belege/"+b.id).update({storniert:true}));toast("Quittung storniert.")}catch(e){}}
 
