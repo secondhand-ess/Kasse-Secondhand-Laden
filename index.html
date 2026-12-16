@@ -1079,19 +1079,29 @@ function receiptHtml(b){return `<div style="text-align:center"><b>${h(S.settings
   ${(()=>{const o=b.items.reduce((a,i)=>a+(+i.preis||0),0),d=Math.round((o-b.summe)*100)/100;return d>0?`<div class="rl"><span>Nachlass</span><span>${eur(d)}</span></div>`:""})()}
   <div class="rl"><b>Summe</b><b>${eur(b.summe)}</b></div>${b.gegeben?`<div class="rl"><span>Gegeben</span><span>${eur(b.gegeben)}</span></div><div class="rl"><span>Zurück</span><span>${eur(b.gegeben-b.summe)}</span></div>`:""}
   <hr><div style="text-align:center" class="muted">Vielen Dank für deinen Einkauf!</div>`}
-function printQuittung(b){
+const DRUCK_DEF={breite:66,versatz:0,nachlauf:18};
+function druckCfg(){let c={};try{c=JSON.parse(lsGet("shk-druck")||"{}")||{}}catch(e){}const n=(v,d,lo,hi)=>{v=parseFloat(v);return isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
+  return {breite:n(c.breite,DRUCK_DEF.breite,40,80),versatz:n(c.versatz,DRUCK_DEF.versatz,-15,15),nachlauf:n(c.nachlauf,DRUCK_DEF.nachlauf,0,60)}}
+function printBon(inner,title){const c=druckCfg();
   const old=document.getElementById("print-frame");if(old)old.remove();
   const f=document.createElement("iframe");f.id="print-frame";f.setAttribute("aria-hidden","true");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   document.body.appendChild(f);
+  const left=Math.max(0,(80-c.breite)/2+c.versatz);
   const css=`@page{size:80mm 200mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#000}
-    body{width:72mm;margin:0 auto;padding:3mm 0 6mm;font:12px/1.35 Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body{width:80mm;overflow:hidden;font:12px/1.35 Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .bon{width:${c.breite}mm;margin:0 0 0 ${left}mm;padding:3mm 0 ${c.nachlauf}mm}
     b{font-weight:700}.muted{color:#000;font-size:11px}.rl{display:flex;justify-content:space-between;gap:3mm;margin:1mm 0}.rl>span:first-child{min-width:0;overflow-wrap:anywhere}.rl>span:last-child,.rl>b:last-child{white-space:nowrap}
     hr{border:0;border-top:1px dashed #000;margin:2mm 0}.vorhint{border:1px solid #000;text-align:center;font-weight:700;padding:1mm;margin:1mm 0}
-    .head b{font-size:15px}`;
-  const d=f.contentDocument;d.open();d.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Quittung ${h(b.nr)}</title><style>${css}</style></head><body><div class="head">${receiptHtml(b)}</div>${b.storniert?'<div class="vorhint">STORNIERT</div>':""}</body></html>`);d.close();
-  const go=()=>{try{const px=d.body.scrollHeight,mm=Math.ceil(px*25.4/96)+4;const st=d.createElement("style");st.textContent=`@page{size:80mm ${mm}mm;margin:0}`;d.head.appendChild(st)}catch(e){}
+    .head b{font-size:15px}.probe{border:2px solid #000;padding:1mm;text-align:center}.probe .rl{font-weight:700}`;
+  const d=f.contentDocument;d.open();d.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>${h(title)}</title><style>${css}</style></head><body><div class="bon">${inner}</div></body></html>`);d.close();
+  const go=()=>{try{const bx=d.querySelector(".bon"),px=Math.max(bx.getBoundingClientRect().height,bx.scrollHeight),mm=Math.ceil(px*25.4/96)+2;const st=d.createElement("style");st.textContent=`@page{size:80mm ${mm}mm;margin:0}`;d.head.appendChild(st)}catch(e){}
     try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast("Drucken hat nicht geklappt. Speichere die Quittung als PDF und drucke sie von dort.")}setTimeout(()=>f.remove(),60000)};
   if(d.readyState==="complete")setTimeout(go,50);else f.onload=go}
+function printQuittung(b){printBon(`<div class="head">${receiptHtml(b)}</div>${b.storniert?'<div class="vorhint">STORNIERT</div>':""}`,"Quittung "+b.nr)}
+function printProbe(){const c=druckCfg();printBon(`<div class="probe"><div class="rl"><span>|&lt; links</span><span>rechts &gt;|</span></div>Der Rahmen muss links und rechts ganz zu sehen sein.</div>
+  <div style="text-align:center;margin:2mm 0"><b>Probedruck</b><br>Breite ${c.breite} mm, Verschiebung ${c.versatz} mm, Vorschub ${c.nachlauf} mm</div><hr>
+  <div class="rl"><span>Ein langer Artikelname zum Testen, ob der Zeilenumbruch klappt</span><span>12,50 €</span></div><hr>
+  <div style="text-align:center"><b>Ende des Bons</b><br>Diese Zeile muss ganz zu sehen sein.</div>`,"Probedruck")}
 async function storno(b){const byP={};for(const i of b.items){const x=findItem(i.nr,i.pos);if(x&&x.beleg===b.nr)(byP[i.nr]=byP[i.nr]||{})[i.pos]={status:"offen",vk:null,vkAm:null,beleg:null,ausgezahlt:false}}
   try{for(const nr of Object.keys(byP))await write(()=>db.doc("personen/"+nr).update({items:byP[nr]}));await write(()=>db.doc("belege/"+b.id).update({storniert:true}));toast("Quittung storniert.")}catch(e){}}
 
@@ -1108,6 +1118,11 @@ function vSettings(v){if(!S.unlocked)return vPin(v);v.innerHTML=`<div id="st-not
   <label class="f" for="st-zpin">Zugangs-PIN für die Kasse<input id="st-zpin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="${S.settings.zugangHash?"leer lassen = PIN bleibt":"noch keine, Kasse ist offen"}"><small>wird beim Öffnen der Kasse abgefragt, für alle, die kassieren</small></label>
   ${S.settings.zugangHash?`<label style="display:flex;gap:8px;align-items:center;font-size:15px"><input type="checkbox" id="st-zoff" style="width:auto"> Zugangs-PIN ausschalten</label>`:""}
   <div class="btns"><button class="b pri">Speichern</button></div></form></section>
+  <section class="panel"><h3>Bondrucker</h3><p class="hint">Gilt nur für dieses Gerät. Wird rechts etwas abgeschnitten, die Breite verkleinern. Steht der Bon nicht mittig, die Verschiebung ändern (minus schiebt nach links, plus nach rechts). Wird unten zu früh abgeschnitten, den Vorschub vergrößern.</p>
+  <div class="fields"><label class="f" for="dr-b">Breite in mm<input id="dr-b" type="number" inputmode="decimal" step="1" min="40" max="80"></label>
+  <label class="f" for="dr-v">Verschiebung in mm<input id="dr-v" type="number" inputmode="decimal" step="1" min="-15" max="15"></label>
+  <label class="f" for="dr-n">Vorschub am Ende in mm<input id="dr-n" type="number" inputmode="decimal" step="1" min="0" max="60"></label></div>
+  <div class="btns"><button class="b pri" id="dr-save" type="button">Speichern</button><button class="b" id="dr-probe" type="button">Probedruck</button><button class="b" id="dr-def" type="button">Standard</button></div></section>
   <section class="panel"><h3>Vorlesestimme</h3><div id="vc-box" class="stack"></div></section>
   <section class="panel"><h3>Daten sichern</h3><p class="hint">Exportiert alle Teile mit Spender oder Verkäufer, Preis, Status und Verkaufsdatum als Tabelle für Excel oder Numbers.</p><div class="btns"><button class="b" id="st-csv">Alles als CSV speichern</button></div>
 </section>
@@ -1124,6 +1139,11 @@ function vSettings(v){if(!S.unlocked)return vPin(v);v.innerHTML=`<div id="st-not
     if(zp)s.zugangHash=pinHash("z:"+zp);if($("#st-zoff")&&$("#st-zoff").checked)delete s.zugangHash;$("#st-zpin").value="";
     try{await write(()=>db.doc("einstellungen/laden").set(s));toast("Gespeichert.")}catch(e){}});
   $("#st-csv").onclick=exportCsv;voicePanel();
+  const drFill=()=>{const c=druckCfg();$("#dr-b").value=c.breite;$("#dr-v").value=c.versatz;$("#dr-n").value=c.nachlauf};drFill();
+  const drStore=()=>{lsSet("shk-druck",JSON.stringify({breite:$("#dr-b").value,versatz:$("#dr-v").value,nachlauf:$("#dr-n").value}));drFill()};
+  $("#dr-save").onclick=()=>{drStore();toast("Druckeinstellungen gespeichert.")};
+  $("#dr-probe").onclick=()=>{drStore();printProbe()};
+  $("#dr-def").onclick=()=>{try{localStorage.removeItem("shk-druck")}catch(x){}drFill();toast("Standardwerte eingestellt.")};
   $("#st-bak").onclick=backup;stLast();ghPanel();renderNotice();
   $("#st-file").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const r=new FileReader();
     r.onload=()=>{let d;try{d=JSON.parse(r.result)}catch(x){toast("Diese Datei ist keine Sicherung der Kasse.");return}
