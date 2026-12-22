@@ -670,7 +670,7 @@ function showBanner(t){const b=$("#banner");b.textContent=t;b.hidden=!t}
 function pinHash(p){const f=str=>{let x=0x811c9dc5;for(let i=0;i<str.length;i++){x^=str.charCodeAt(i);x=Math.imul(x,0x01000193)>>>0}return x.toString(16).padStart(8,"0")};return f("shk-pin:"+p)+f("x"+p+":shk")}
 const DEFAULT_PIN="e7b2d98fa4143583";
 function curPin(){return S.settings.pinHash||DEFAULT_PIN}
-function go(v){if(v!=="einstellungen")S.unlocked=false;S.view=v;for(const t of document.querySelectorAll(".tab"))t.setAttribute("aria-selected",t.dataset.view===v?"true":"false");$("#gearBtn").setAttribute("aria-pressed",v==="einstellungen"?"true":"false");renderView()}
+function go(v){if(v!=="einstellungen")S.unlocked=false;if(v!=="kassenbuch")S.kbUnlocked=false;S.view=v;for(const t of document.querySelectorAll(".tab"))t.setAttribute("aria-selected",t.dataset.view===v?"true":"false");$("#gearBtn").setAttribute("aria-pressed",v==="einstellungen"?"true":"false");renderView()}
 $("#tabs").addEventListener("click",e=>{const t=e.target.closest(".tab");if(t){S.qDetail=null;S.pDetail=null;go(t.dataset.view)}});
 /* Pfeiltasten: links/rechts zwischen Reitern, hoch/runter durch alle Felder, Knöpfe und Listenzeilen der Seite */
 document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!/^Arrow(Up|Down|Left|Right)$/.test(e.key))return;
@@ -1153,7 +1153,7 @@ function tagesDaten(tag){const ev=kassenBewegungen();const von=new Date(tag+"T00
   const vk=heute.filter(e=>e.typ==="verkauf");const sum=f=>r2(f.reduce((a,e)=>a+e.betrag,0));
   return {tag,anfang,ende,heute,quittungen:vk.length,teile:vk.reduce((a,e)=>a+e.teile,0),verkauf:sum(vk),spende:r2(vk.reduce((a,e)=>a+e.spende,0)),verk:r2(vk.reduce((a,e)=>a+e.verk,0)),
     rein:heute.filter(e=>e.typ==="rein"),raus:heute.filter(e=>e.typ==="raus"),aus:heute.filter(e=>e.typ==="auszahlung"),start:heute.filter(e=>e.typ==="start")}}
-function vKassenbuch(v){kbJournalFix();if(!S.kbTag)S.kbTag=ymd(new Date());v.innerHTML=`<div id="kb-root"></div>`;kbRender()}
+function vKassenbuch(v){if(!S.kbUnlocked)return vPin(v,"Kassenbuch",()=>{S.kbUnlocked=true});kbJournalFix();if(!S.kbTag)S.kbTag=ymd(new Date());v.innerHTML=`<div id="kb-root"></div>`;kbRender()}
 function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersicht(),sch=kbSchulden(),soll=kassenSoll(),hatStart=S.kb.some(e=>e.art==="start");
   const T=tagesDaten(S.kbTag);const zaehl=parseEur(($("#kb-gez")||{}).value);const fokus=document.activeElement&&document.activeElement.id;
   const zeile=e=>{const pm=(e.art==="raus"||e.art==="ext_aus"||e.art==="erstattet")?"−":(e.art==="start"?"=":"+");const topf=e.art==="ausgelegt"?"privat":e.art==="ext_aus"||e.art==="ext_ein"||(e.art==="erstattet"&&e.topf==="extern")?"außerhalb":"Kasse";
@@ -1228,10 +1228,10 @@ function tagesBonHtml(T,zaehl){const L=(a,b,bold)=>bold?`<div class="rl"><b>${a}
   return x}
 
 /* ---------- Einstellungen ---------- */
-function vPin(v){v.innerHTML=`<div class="grid2"><section class="panel"><h2>Einstellungen</h2><p class="hint">Bitte die PIN eingeben.</p>
+function vPin(v,titel,ok){v.innerHTML=`<div class="grid2"><section class="panel"><h2>${titel||"Einstellungen"}</h2><p class="hint">Bitte die PIN eingeben.</p>
   <form id="pin-form" class="stack" autocomplete="off"><input id="pin-in" class="big" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" aria-label="PIN" placeholder="••••">
   <div class="btns"><button class="b pri">Entsperren</button></div><p class="hint" id="pin-msg" style="color:var(--bad)"></p></form></section></div>`;
-  $("#pin-form").addEventListener("submit",e=>{e.preventDefault();if(pinHash($("#pin-in").value.trim())===curPin()){S.unlocked=true;renderView()}else{$("#pin-msg").textContent="Die PIN stimmt nicht.";$("#pin-in").value="";$("#pin-in").focus()}});
+  $("#pin-form").addEventListener("submit",e=>{e.preventDefault();if(pinHash($("#pin-in").value.trim())===curPin()){if(ok)ok();else S.unlocked=true;renderView()}else{$("#pin-msg").textContent="Die PIN stimmt nicht.";$("#pin-in").value="";$("#pin-in").focus()}});
   setTimeout(()=>$("#pin-in")&&$("#pin-in").focus(),50)}
 function vSettings(v){if(!S.unlocked)return vPin(v);v.innerHTML=`<div id="st-notice"></div><div class="grid2"><section class="panel"><h2>Einstellungen</h2>
   <form id="st-form" class="stack"><label class="f" for="st-name">Name des Ladens<input id="st-name" value="${h(S.settings.name)}"></label>
@@ -1445,12 +1445,12 @@ async function ghConnect(){const owner=$("#gh-owner").value.trim(),repo=$("#gh-r
   catch(e){fail("Keine Verbindung zu GitHub. Ist das Gerät online?")}}
 let lockT=null;
 function zugang(){return S.settings.zugangHash||null}
-function lockNow(){if(!zugang())return;S.locked=true;closeSheet();$("#lock").hidden=false;$("#lock-in").value="";$("#lock-msg").textContent="";$("#lock-name").textContent=S.settings.name||"Secondhand-Laden";setTimeout(()=>$("#lock-in").focus(),60)}
+function lockNow(){S.kbUnlocked=false;if(S.view==="kassenbuch")go("kasse");if(!zugang())return;S.locked=true;closeSheet();$("#lock").hidden=false;$("#lock-in").value="";$("#lock-msg").textContent="";$("#lock-name").textContent=S.settings.name||"Secondhand-Laden";setTimeout(()=>$("#lock-in").focus(),60)}
 function bumpLock(){clearTimeout(lockT);if(zugang()&&!S.locked)lockT=setTimeout(lockNow,15*60*1000)}
 $("#lock-form").addEventListener("submit",e=>{e.preventDefault();const v=$("#lock-in").value.trim();
   if(pinHash("z:"+v)===zugang()||pinHash(v)===curPin()){S.locked=false;$("#lock").hidden=true;bumpLock()}
   else{$("#lock-msg").textContent="Die PIN stimmt nicht.";$("#lock-in").value="";$("#lock-in").focus()}});
-$("#lockBtn").addEventListener("click",()=>{S.unlocked=false;if(S.view==="einstellungen")go("kasse");lockNow()});
+$("#lockBtn").addEventListener("click",()=>{S.unlocked=false;S.kbUnlocked=false;if(S.view==="kassenbuch")go("kasse");if(S.view==="einstellungen")go("kasse");lockNow()});
 ["pointerdown","keydown"].forEach(t=>document.addEventListener(t,bumpLock,{passive:true}));
 function applySettings(){$("#lockBtn").hidden=!zugang();if(!zugang()&&S.locked){S.locked=false;$("#lock").hidden=true}bumpLock();$("#shopName").textContent=S.settings.name;$("#shopSub").textContent=S.settings.sub||"Kasse und Bestandsbuch"}
 function makeLocalDb(onChange){
