@@ -1158,7 +1158,7 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
   const zeile=e=>{const pm=(e.art==="raus"||e.art==="ext_aus"||e.art==="erstattet")?"−":(e.art==="start"?"=":"+");const topf=e.art==="ausgelegt"?"privat":e.art==="ext_aus"||e.art==="ext_ein"||(e.art==="erstattet"&&e.topf==="extern")?"außerhalb":"Kasse";
     return `<tr><td>${dTime(e.zeit)}</td><td>${h(KB_ART[e.art]||e.art)}${e.zweck&&e.art==="raus"?`<br><span class="muted">${h(KB_ZWECK[e.zweck]||"")}</span>`:""}</td><td>${e.wer?`<b>${h(e.wer)}</b>${e.text?"<br>":""}`:""}${h(e.text||"")}</td><td>${h(e.beleg||"")}</td><td>${topf}</td><td class="num"><b>${pm} ${eur(e.betrag)}</b></td><td><button type="button" class="b sm danger" data-del="${h(e.id)}">Löschen</button></td></tr>`};
   root.innerHTML=`<div class="stack" style="gap:18px">
-  <div class="kv"><div class="${o.offen>0?"hl":""}"><span>Noch an Verkäufer auszuzahlen</span><b>${eur(o.offen)}</b></div><div><span>Außerhalb der Kasse</span><b>${eur(o.ext)}</b></div><div class="${sch.summe>0?"hl":""}"><span>Ausgelegt, noch zurückzugeben</span><b>${eur(sch.summe)}</b></div></div>
+  <div class="kv"><div class="${o.offen>0?"hl":""}"><span>Noch an Verkäufer auszuzahlen</span><b>${eur(o.offen)}</b></div><div class="${sch.summe>0?"hl":""}"><span>Ausgelegt, noch zurückzugeben</span><b>${eur(sch.summe)}</b></div></div>
   ${sch.list.length?`<p class="hint">${sch.list.map(o=>`${h(o.wer)}: ${o.betrag<0?"zu viel zurückbekommen "+eur(-o.betrag):eur(o.betrag)}`).join(" · ")}</p>`:""}
   <div class="grid2">
    <section class="panel"><h2>Tagesabrechnung</h2>
