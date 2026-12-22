@@ -1127,7 +1127,8 @@ async function storno(b){const byP={};for(const i of b.items){const x=findItem(i
 
 /* ---------- Kassenbuch ---------- */
 const KB_ART={start:"Kasse gezählt",rein:"Geld in die Kasse gelegt",raus:"Geld aus der Kasse genommen",ext_aus:"Ausgabe außerhalb der Kasse",ext_ein:"Einnahme außerhalb der Kasse",ausgelegt:"Jemand hat Geld ausgelegt",erstattet:"Ausgelegtes Geld zurückgegeben"};
-const KB_ZWECK={einkauf:"Einkauf für den Laden",abgabe:"in den Topf außerhalb der Kasse gegeben",sonst:"Sonstiges"};
+const KB_ZWECK={einkauf:"Einkauf für den Laden",auszahlung:"Auszahlung an Verkäufer",abgabe:"in den Topf außerhalb der Kasse gegeben",sonst:"Sonstiges"};
+function offeneVerkaeufer(){const out=[];for(const p of S.personen.values()){const st=stats(p);if(st.offenAusz>0)out.push({p,offen:st.offenAusz})}return out.sort((a,b)=>a.p.nr-b.p.nr)}
 const r2=n=>Math.round((+n||0)*100)/100;
 function itemArt(i){const x=findItem(i.nr,i.pos);return x?x.art:(i.art||"auszahlung")}
 /* Alles, was die Kasse bewegt, als Liste mit Zeitpunkt und Betrag (+ rein, minus raus) */
@@ -1169,7 +1170,8 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
    <section class="panel"><h2>Eintragen</h2>
     <form id="kb-form" class="stack" autocomplete="off">
      <label class="f" for="kb-art">Was ist passiert?<select id="kb-art">${Object.entries(KB_ART).filter(([k])=>k!=="start").map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
-     <label class="f" for="kb-zweck" id="kb-zweck-l">Wofür?<select id="kb-zweck">${Object.entries(KB_ZWECK).map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
+     <label class="f" for="kb-zweck" id="kb-zweck-l">Wofür?<select id="kb-zweck">${Object.entries(KB_ZWECK).filter(([k])=>k!=="abgabe").map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
+     <label class="f" for="kb-vk" id="kb-vk-l">Verkäufer auswählen<select id="kb-vk">${(()=>{const l=offeneVerkaeufer();return l.length?`<option value="">Bitte auswählen</option>`+l.map(o=>`<option value="${o.p.nr}" data-offen="${o.offen}">Nr. ${o.p.nr} ${h(o.p.name)}, ${eur(o.offen)} offen</option>`).join(""):`<option value="">Gerade ist niemandem etwas auszuzahlen</option>`})()}</select><small>ausgezahlt wird immer der ganze offene Betrag</small></label>
      <div class="fields" id="kb-wer-l"><label class="f" for="kb-wer">Wer?<input id="kb-wer" placeholder="z. B. Frau Kramer" list="kb-wer-dl"><datalist id="kb-wer-dl">${[...new Set(S.kb.filter(e=>e.wer).map(e=>e.wer))].map(w=>`<option value="${h(w)}">`).join("")}</datalist></label>
       <label class="f" for="kb-topf" id="kb-topf-l">Woher kommt das Geld?<select id="kb-topf"><option value="kasse">aus der Kasse</option><option value="extern">von außerhalb der Kasse</option></select></label></div>
      <div class="fields"><label class="f" for="kb-betrag">Betrag<input id="kb-betrag" inputmode="decimal" placeholder="0,00"><small>in Euro</small></label><label class="f" for="kb-beleg">Beleg<input id="kb-beleg" placeholder="z. B. Beleg 12"><small>freiwillig</small></label></div>
@@ -1186,14 +1188,19 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
    ${S.kb.slice().reverse().map(zeile).join("")||`<tr><td colspan="7" class="empty">Noch keine Einträge. Verkäufe und Auszahlungen an Personen rechnet die Kasse selbst, die musst du hier nicht eintragen.</td></tr>`}</tbody></table></div></section>
   </div>`;
   const art=$("#kb-art"),zw=$("#kb-zweck-l"),hint=$("#kb-hint");
-  const upd=()=>{zw.hidden=art.value!=="raus";$("#kb-wer-l").hidden=!/^(ausgelegt|erstattet)$/.test(art.value);$("#kb-topf-l").hidden=art.value!=="erstattet";hint.textContent={rein:"Zum Beispiel Wechselgeld, das in die Kasse kommt.",raus:"Zum Beispiel Geld für einen Einkauf oder Überschuss, der abgegeben wird. Auszahlungen an Personen bucht ihr im Profil der Person.",ext_aus:"Ein Einkauf, der nicht aus der Kasse bezahlt wurde, zum Beispiel vom Preisgeld.",ext_ein:"Geld, das nicht in die Kasse geht, zum Beispiel ein Preisgeld.",ausgelegt:"Jemand hat etwas für den Laden aus eigener Tasche bezahlt und bekommt das Geld zurück.",erstattet:"Die Person bekommt ihr ausgelegtes Geld ganz oder teilweise zurück."}[art.value]};
-  art.onchange=upd;upd();
+  let kbWasAus=false;const zsel=$("#kb-zweck"),vsel=$("#kb-vk");const isAus=()=>art.value==="raus"&&zsel.value==="auszahlung";
+  const upd=()=>{zw.hidden=art.value!=="raus";$("#kb-vk-l").hidden=!isAus();$("#kb-betrag").readOnly=isAus();$("#kb-beleg").closest("label").hidden=isAus();$("#kb-text").closest("label").hidden=isAus();$("#kb-datum").closest("label").hidden=isAus();if(isAus()){const o=vsel.selectedOptions[0];$("#kb-betrag").value=o&&o.dataset.offen?(+o.dataset.offen).toFixed(2).replace(".",","):""}else if($("#kb-betrag").readOnly===false&&kbWasAus){$("#kb-betrag").value=""}kbWasAus=isAus();$("#kb-wer-l").hidden=!/^(ausgelegt|erstattet)$/.test(art.value);$("#kb-topf-l").hidden=art.value!=="erstattet";hint.textContent={rein:"Zum Beispiel Wechselgeld, das in die Kasse kommt.",raus:isAus()?"Die Teile der Person werden als ausgezahlt gebucht, genau wie mit dem Knopf im Profil.":"Zum Beispiel Geld für einen Einkauf.",ext_aus:"Ein Einkauf, der nicht aus der Kasse bezahlt wurde, zum Beispiel vom Preisgeld.",ext_ein:"Geld, das nicht in die Kasse geht, zum Beispiel ein Preisgeld.",ausgelegt:"Jemand hat etwas für den Laden aus eigener Tasche bezahlt und bekommt das Geld zurück.",erstattet:"Die Person bekommt ihr ausgelegtes Geld ganz oder teilweise zurück."}[art.value]};
+  art.onchange=upd;zsel.onchange=upd;vsel.onchange=upd;upd();
   const kj=$("#kb-journal");if(kj)kj.onclick=e=>arm(e.currentTarget,()=>{e.currentTarget.disabled=true;kbJournal()});
   $("#kb-tag").onchange=e=>{S.kbTag=e.target.value||ymd(new Date());kbRender()};
   const gez=()=>{const z=parseEur($("#kb-gez").value);$("#kb-bon").innerHTML=tagesBonHtml(T,z);};
   $("#kb-gez").oninput=gez;gez();
   $("#kb-print").onclick=()=>printBon(tagesBonHtml(T,parseEur($("#kb-gez").value)),"Tagesabrechnung "+dDate(T.tag+"T12:00:00"));
-  $("#kb-form").addEventListener("submit",async e=>{e.preventDefault();const b=parseEur($("#kb-betrag").value);if(!isFinite(b)||(b<=0&&art.value!=="start")){toast("Bitte einen Betrag eintragen.");$("#kb-betrag").focus();return}
+  $("#kb-form").addEventListener("submit",async e=>{e.preventDefault();
+    if(isAus()){const nr=vsel.value;const p=nr&&S.personen.get(String(nr));if(!p){toast("Bitte einen Verkäufer auswählen.");vsel.focus();return}
+      const iso=new Date().toISOString(),upd={};let sum=0;for(const x of itemsOf(p))if(x.status==="verkauft"&&x.art!=="spende"&&!x.ausgezahlt){upd[x.pos]={ausgezahlt:true,ausgezahltAm:iso};sum+=+x.vk||0}
+      if(!Object.keys(upd).length){toast("Hier ist nichts mehr auszuzahlen.");return}
+      try{await write(()=>db.doc("personen/"+p.nr).update({items:upd}));toast(eur(sum)+" an "+p.name+" ausgezahlt.");kbRender()}catch(x){}return}const b=parseEur($("#kb-betrag").value);if(!isFinite(b)||(b<=0&&art.value!=="start")){toast("Bitte einen Betrag eintragen.");$("#kb-betrag").focus();return}
     const d=$("#kb-datum").value,now=new Date();let zeit=now.toISOString();if(d&&d!==ymd(now))zeit=new Date(d+"T18:00:00").toISOString();
     const wer=$("#kb-wer").value.trim();if(/^(ausgelegt|erstattet)$/.test(art.value)&&!wer){toast("Bitte eintragen, wer das Geld ausgelegt hat.");$("#kb-wer").focus();return}
     if(await kbSave({art:art.value,wer:/^(ausgelegt|erstattet)$/.test(art.value)?wer:null,topf:art.value==="erstattet"?$("#kb-topf").value:null,zweck:art.value==="raus"?$("#kb-zweck").value:null,betrag:b,beleg:$("#kb-beleg").value.trim(),text:$("#kb-text").value.trim(),zeit}))toast("Eingetragen.")});
