@@ -1199,7 +1199,7 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
   const kj=$("#kb-journal");if(kj)kj.onclick=e=>arm(e.currentTarget,()=>{e.currentTarget.disabled=true;kbJournal()});
   $("#kb-tag").onchange=e=>{S.kbTag=e.target.value||ymd(new Date());kbRender()};
 
-  $("#kb-print").onclick=()=>printBon(tagesBonHtml(T,NaN),"Tagesabrechnung "+dDate(T.tag+"T12:00:00"));
+  $("#kb-print").onclick=()=>printBon(`<div class="head">${tagesBonHtml(T,NaN)}</div>`,"Tagesabrechnung "+dDate(T.tag+"T12:00:00"));
   $("#kb-form").addEventListener("submit",async e=>{e.preventDefault();
     if(isAus()){const nr=vsel.value;const p=nr&&S.personen.get(String(nr));if(!p){toast("Bitte einen Verkäufer auswählen.");vsel.focus();return}
       const iso=new Date().toISOString(),upd={};let sum=0;for(const x of itemsOf(p))if(x.status==="verkauft"&&x.art!=="spende"&&!x.ausgezahlt){upd[x.pos]={ausgezahlt:true,ausgezahltAm:iso};sum+=+x.vk||0}
