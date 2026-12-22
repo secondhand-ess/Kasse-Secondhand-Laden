@@ -670,7 +670,23 @@ function pinHash(p){const f=str=>{let x=0x811c9dc5;for(let i=0;i<str.length;i++)
 const DEFAULT_PIN="e7b2d98fa4143583";
 function curPin(){return S.settings.pinHash||DEFAULT_PIN}
 function go(v){if(v!=="einstellungen")S.unlocked=false;S.view=v;for(const t of document.querySelectorAll(".tab"))t.setAttribute("aria-selected",t.dataset.view===v?"true":"false");$("#gearBtn").setAttribute("aria-pressed",v==="einstellungen"?"true":"false");renderView()}
-$("#tabs").addEventListener("click",e=>{const t=e.target.closest(".tab");if(t)go(t.dataset.view)});
+$("#tabs").addEventListener("click",e=>{const t=e.target.closest(".tab");if(t){S.qDetail=null;S.pDetail=null;go(t.dataset.view)}});
+/* Pfeiltasten: zwischen Reitern, Listenzeilen und Suchtreffern wechseln */
+document.addEventListener("keydown",e=>{if(e.altKey||e.ctrlKey||e.metaKey||!/^Arrow(Up|Down|Left|Right)$/.test(e.key))return;
+  const t=e.target,view=$("#view");const vis=el=>el&&el.offsetParent!==null;
+  const firstIn=()=>[...view.querySelectorAll("tr.row[tabindex],button.ri,input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea,button")].find(vis);
+  const tab=t.closest&&t.closest(".tab");
+  if(tab){const tabs=[...document.querySelectorAll("#tabs .tab")],i=tabs.indexOf(tab);
+    if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();const n=tabs[(i+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length];S.qDetail=null;S.pDetail=null;go(n.dataset.view);n.focus()}
+    else if(e.key==="ArrowDown"){const f=firstIn();if(f){e.preventDefault();f.focus()}}return}
+  const step=(list,el)=>{const i=list.indexOf(el);if(i<0)return false;const n=list[i+(e.key==="ArrowDown"?1:-1)];
+    if(n){e.preventDefault();n.focus();n.scrollIntoView({block:"nearest"});return true}
+    if(e.key==="ArrowUp"){const back=view.querySelector("#k-code")&&el.matches(".ri")?$("#k-code"):document.querySelector('#tabs .tab[aria-selected="true"]');if(back){e.preventDefault();back.focus()}}return true};
+  if(e.key!=="ArrowUp"&&e.key!=="ArrowDown")return;
+  const row=t.closest&&t.closest("tr.row");
+  if(row){step([...row.parentNode.querySelectorAll("tr.row")].filter(vis),row);return}
+  if(t.matches&&t.matches("button.ri")){step([...view.querySelectorAll("button.ri")].filter(vis),t);return}
+  if(t.id==="k-code"&&e.key==="ArrowDown"){const r=view.querySelector("button.ri");if(r){e.preventDefault();r.focus()}return}});
 $("#gearBtn").addEventListener("click",()=>go("einstellungen"));
 
 function renderView(){const v=$("#view");
@@ -1063,7 +1079,7 @@ function qRender(){const root=$("#q-root");if(!root)return;
     <div class="panel"><h3>Quittung ${h(b.nr)}</h3>${b.storniert?pill("storno","Storniert"):""}${b.id===BUCH_ID?`<div>${pill("vor","Vor dem Kassensystem verkauft")}</div><p class="hint">Hier stehen alle Teile, die laut Buch schon verkauft waren, bevor es die Kasse gab.</p>`:""}
       <div class="btns"><button class="b pri" id="q-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Quittung drucken</button><button class="b" id="q-pdf">Als PDF speichern</button>${!b.storniert?`<button class="b danger" id="q-storno">Stornieren</button>`:""}</div>
       <p class="hint">Stornieren legt alle Teile dieser Quittung wieder in den Laden.</p></div></div>`;
-    $("#q-back").onclick=()=>{S.qDetail=null;qRender()};$("#q-print").onclick=()=>printQuittung(b);$("#q-pdf").onclick=()=>pdfQuittung(b);
+    $("#q-back").onclick=()=>{const id=b.id;S.qDetail=null;qRender();const r=[...document.querySelectorAll("#q-root tr.row")].find(x=>x.dataset.id===id);if(r)r.focus()};$("#q-print").onclick=()=>printQuittung(b);$("#q-pdf").onclick=()=>pdfQuittung(b);
     const st=$("#q-storno");if(st)st.onclick=e=>arm(e.currentTarget,()=>storno(b));return}
   S.qDetail=null;
   if(!S.belege.length){root.innerHTML=`<div class="tablewrap"><div class="empty">Noch keine Verkäufe. Jeder Verkauf an der Kasse erzeugt hier eine Quittung.</div></div>`;return}
@@ -1072,7 +1088,9 @@ function qRender(){const root=$("#q-root");if(!root)return;
   <div class="tablewrap"><table><thead><tr><th>Quittung</th><th>Datum</th><th>Teile</th><th class="num">Summe</th></tr></thead><tbody>
   ${S.belege.map(x=>`<tr class="row${x.id===BUCH_ID?" vor":""}" tabindex="0" data-id="${h(x.id)}"><td style="font-family:var(--f-mono)">${h(x.nr)} ${x.storniert?pill("storno","Storniert"):""}${x.id===BUCH_ID?" "+pill("vor","Vor dem Kassensystem"):""}</td><td>${x.zeit?dTime(x.zeit):"vor dem Kassensystem"}</td><td>${x.items.map(i=>tag(i.code)).join(" ")}</td><td class="num"><b>${eur(x.summe)}</b></td></tr>`).join("")}
   </tbody></table></div>`;
-  root.querySelector("tbody").addEventListener("click",e=>{const r=e.target.closest("tr.row");if(r){S.qDetail=r.dataset.id;qRender();window.scrollTo(0,0)}})}
+  const qOpen=r=>{S.qDetail=r.dataset.id;qRender();window.scrollTo(0,0);const bk=$("#q-back");if(bk)bk.focus({preventScroll:true})};
+  root.querySelector("tbody").addEventListener("click",e=>{const r=e.target.closest("tr.row");if(r)qOpen(r)});
+  root.querySelector("tbody").addEventListener("keydown",e=>{const r=e.target.closest("tr.row");if(r&&(e.key==="Enter"||e.key===" ")){e.preventDefault();qOpen(r)}})}
 function receiptHtml(b){return `<div style="text-align:center"><b>${h(S.settings.name)}</b><br><span class="muted">${h(S.settings.sub)}</span></div><hr>
   <div class="rl"><span>Quittung</span><span>${h(b.nr)}</span></div><div class="rl"><span>Datum</span><span>${b.zeit?dTime(b.zeit):"vor dem Kassensystem"}</span></div><hr>${b.id===BUCH_ID?`<div class="vorhint">Vor dem Kassensystem verkauft</div>`:""}
   ${b.items.map(i=>`<div class="rl"><span>${h(i.code)} ${h(i.bez)}${i.gr?" ("+h(i.gr)+")":""}${i.vk!==i.preis?`<br><span class="muted">statt ${eur(i.preis)}</span>`:""}</span><span>${eur(i.vk)}</span></div>`).join("")}<hr>
