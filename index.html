@@ -1204,7 +1204,7 @@ function tagesBonHtml(T,zaehl){const L=(a,b,bold)=>bold?`<div class="rl"><b>${a}
     for(const e of T.aus){x+=L(`Auszahlung Nr. ${h(e.nr)} ${h(e.name||"")}`,neg(e.betrag));bar+=e.betrag}
     bar=r2(bar);x+=L("Einnahmen in bar",eur(bar),true)}
   if(isFinite(zaehl)){const d=r2(zaehl-bar);x+=`<hr>`+L("Gezählt",eur(zaehl),true)+L(d>0?"Mehr in der Kasse (Spende)":d<0?"Fehlbetrag":"Differenz",(d>0?"+ ":d<0?"− ":"")+eur(Math.abs(d)),true)}
-  x+=`<hr><div class="muted">Erstellt am ${dTime(new Date().toISOString())}</div><div style="margin-top:6mm" class="rl"><span>Unterschrift</span><span>______________</span></div>`;
+  x+=`<hr><div class="muted">Erstellt am ${dTime(new Date().toISOString())}</div>`;
   return x}
 
 /* ---------- Einstellungen ---------- */
