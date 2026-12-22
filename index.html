@@ -1162,7 +1162,7 @@ function tagesDaten(tag){const ev=kassenBewegungen();const von=new Date(tag+"T00
     rein:heute.filter(e=>e.typ==="rein"),raus:heute.filter(e=>e.typ==="raus"),aus:heute.filter(e=>e.typ==="auszahlung"),start:heute.filter(e=>e.typ==="start")}}
 function vKassenbuch(v){if(!S.kbUnlocked)return vPin(v,"Kassenbuch",()=>{S.kbUnlocked=true});kbJournalFix();if(!S.kbTag)S.kbTag=ymd(new Date());v.innerHTML=`<div id="kb-root"></div>`;kbRender()}
 function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersicht(),sch=kbSchulden(),soll=kassenSoll(),hatStart=S.kb.some(e=>e.art==="start");
-  const T=tagesDaten(S.kbTag);const zaehl=parseEur(($("#kb-gez")||{}).value);const fokus=document.activeElement&&document.activeElement.id;
+  const T=tagesDaten(S.kbTag);const zaehl=NaN;const fokus=document.activeElement&&document.activeElement.id;
   const zeile=e=>{const pm=(e.art==="raus"||e.art==="ext_aus"||e.art==="erstattet")?"−":(e.art==="start"?"=":"+");const topf=e.art==="ausgelegt"?"privat":e.art==="ext_aus"||e.art==="ext_ein"||(e.art==="erstattet"&&e.topf==="extern")?"außerhalb":"Kasse";
     return `<tr><td>${dTime(e.zeit)}</td><td>${h(KB_ART[e.art]||e.art)}${e.zweck&&e.art==="raus"?`<br><span class="muted">${h(KB_ZWECK[e.zweck]||"")}</span>`:""}</td><td>${e.wer?`<b>${h(e.wer)}</b>${e.text?"<br>":""}`:""}${h(e.text||"")}</td><td>${h(e.beleg||"")}</td><td>${topf}</td><td class="num"><b>${pm} ${eur(e.betrag)}</b></td><td><button type="button" class="b sm danger" data-del="${h(e.id)}">Löschen</button></td></tr>`};
   root.innerHTML=`<div class="stack" style="gap:18px">
@@ -1170,7 +1170,7 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
   ${sch.list.length?`<p class="hint">${sch.list.map(o=>`${h(o.wer)}: ${o.betrag<0?"zu viel zurückbekommen "+eur(-o.betrag):eur(o.betrag)}`).join(" · ")}</p>`:""}
   <div class="grid2">
    <section class="panel"><h2>Tagesabrechnung</h2>
-    <div class="fields"><label class="f" for="kb-tag">Tag<input id="kb-tag" type="date" value="${h(S.kbTag)}"></label><label class="f" for="kb-gez">Gezählt in der Kasse<input id="kb-gez" inputmode="decimal" placeholder="freiwillig" value="${isFinite(zaehl)?String(zaehl).replace(".",","):""}"><small>nur das Geld vom Tag</small></label></div>
+    <div class="fields"><label class="f" for="kb-tag">Tag<input id="kb-tag" type="date" value="${h(S.kbTag)}"></label></div>
     <div class="receipt" id="kb-bon">${tagesBonHtml(T,zaehl)}</div>
     <div class="btns"><button class="b pri" id="kb-print" type="button">Tagesabrechnung drucken</button></div>
    </section>
@@ -1198,9 +1198,8 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
   art.onchange=upd;zsel.onchange=upd;vsel.onchange=upd;upd();
   const kj=$("#kb-journal");if(kj)kj.onclick=e=>arm(e.currentTarget,()=>{e.currentTarget.disabled=true;kbJournal()});
   $("#kb-tag").onchange=e=>{S.kbTag=e.target.value||ymd(new Date());kbRender()};
-  const gez=()=>{const z=parseEur($("#kb-gez").value);$("#kb-bon").innerHTML=tagesBonHtml(T,z);};
-  $("#kb-gez").oninput=gez;gez();
-  $("#kb-print").onclick=()=>printBon(tagesBonHtml(T,parseEur($("#kb-gez").value)),"Tagesabrechnung "+dDate(T.tag+"T12:00:00"));
+
+  $("#kb-print").onclick=()=>printBon(tagesBonHtml(T,NaN),"Tagesabrechnung "+dDate(T.tag+"T12:00:00"));
   $("#kb-form").addEventListener("submit",async e=>{e.preventDefault();
     if(isAus()){const nr=vsel.value;const p=nr&&S.personen.get(String(nr));if(!p){toast("Bitte einen Verkäufer auswählen.");vsel.focus();return}
       const iso=new Date().toISOString(),upd={};let sum=0;for(const x of itemsOf(p))if(x.status==="verkauft"&&x.art!=="spende"&&!x.ausgezahlt){upd[x.pos]={ausgezahlt:true,ausgezahltAm:iso};sum+=+x.vk||0}
