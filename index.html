@@ -1088,7 +1088,7 @@ function qRender(){const root=$("#q-root");if(!root)return;
   S.qDetail=null;
   if(!S.belege.length){root.innerHTML=`<div class="tablewrap"><div class="empty">Noch keine Verkäufe. Jeder Verkauf an der Kasse erzeugt hier eine Quittung.</div></div>`;return}
   const today=new Date().toDateString();const td=S.belege.filter(x=>!x.storniert&&new Date(x.zeit).toDateString()===today);
-  root.innerHTML=`<div class="kv" style="margin-bottom:14px"><div><span>Heute verkauft</span><b>${td.reduce((a,x)=>a+x.items.length,0)} Teile</b></div><div><span>Heute eingenommen</span><b>${eur(td.reduce((a,x)=>a+x.summe,0))}</b></div><div><span>Gesamt eingenommen</span><b>${eur(S.belege.filter(x=>!x.storniert).reduce((a,x)=>a+x.summe,0))}</b></div></div>
+  root.innerHTML=`
   <div class="tablewrap"><table><thead><tr><th>Quittung</th><th>Datum</th><th>Teile</th><th class="num">Summe</th></tr></thead><tbody>
   ${S.belege.map(x=>`<tr class="row${x.id===BUCH_ID?" vor":""}" tabindex="0" data-id="${h(x.id)}"><td style="font-family:var(--f-mono)">${h(x.nr)} ${x.storniert?pill("storno","Storniert"):""}${x.id===BUCH_ID?" "+pill("vor","Vor dem Kassensystem"):""}</td><td>${x.zeit?dTime(x.zeit):"vor dem Kassensystem"}</td><td>${x.items.map(i=>tag(i.code)).join(" ")}</td><td class="num"><b>${eur(x.summe)}</b></td></tr>`).join("")}
   </tbody></table></div>`;
@@ -1159,7 +1159,7 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
   const zeile=e=>{const pm=(e.art==="raus"||e.art==="ext_aus"||e.art==="erstattet")?"−":(e.art==="start"?"=":"+");const topf=e.art==="ausgelegt"?"privat":e.art==="ext_aus"||e.art==="ext_ein"||(e.art==="erstattet"&&e.topf==="extern")?"außerhalb":"Kasse";
     return `<tr><td>${dTime(e.zeit)}</td><td>${h(KB_ART[e.art]||e.art)}${e.zweck&&e.art==="raus"?`<br><span class="muted">${h(KB_ZWECK[e.zweck]||"")}</span>`:""}</td><td>${e.wer?`<b>${h(e.wer)}</b>${e.text?"<br>":""}`:""}${h(e.text||"")}</td><td>${h(e.beleg||"")}</td><td>${topf}</td><td class="num"><b>${pm} ${eur(e.betrag)}</b></td><td><button type="button" class="b sm danger" data-del="${h(e.id)}">Löschen</button></td></tr>`};
   root.innerHTML=`<div class="stack" style="gap:18px">
-  <div class="kv"><div class="${o.offen>0?"hl":""}"><span>Noch an Verkäufer auszuzahlen</span><b>${eur(o.offen)}</b></div><div class="${sch.summe>0?"hl":""}"><span>Ausgelegt, noch zurückzugeben</span><b>${eur(sch.summe)}</b></div></div>
+  <div class="kv"><div><span>Einnahmen insgesamt</span><b>${eur(o.ges)}</b></div><div><span>Davon Spende</span><b>${eur(o.sp)}</b></div><div><span>Davon Ware von Verkäufern</span><b>${eur(o.vk)}</b></div><div><span>An Verkäufer ausgezahlt</span><b>${eur(o.bez)}</b></div><div class="${o.offen>0?"hl":""}"><span>Noch an Verkäufer auszuzahlen</span><b>${eur(o.offen)}</b></div><div class="${sch.summe>0?"hl":""}"><span>Ausgelegt, noch zurückzugeben</span><b>${eur(sch.summe)}</b></div></div>
   ${sch.list.length?`<p class="hint">${sch.list.map(o=>`${h(o.wer)}: ${o.betrag<0?"zu viel zurückbekommen "+eur(-o.betrag):eur(o.betrag)}`).join(" · ")}</p>`:""}
   <div class="grid2">
    <section class="panel"><h2>Tagesabrechnung</h2>
@@ -1182,8 +1182,6 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
    </section>
   </div>
   ${S.kb.some(e=>e.src==="journal")?"":`<section class="panel" style="border-color:var(--tag)"><h3 style="margin:0">Ausgabenjournal übernehmen</h3><p class="hint">Trägt die Einkäufe aus der Excel-Tabelle als von Frau Kramer ausgelegt ein, dazu den Integrationspreis, der an Frau Kramer ging, und die 60 € Erstattung an Frau Kramer aus der Kasse am 22.12. Nur einmal drücken.</p><div class="btns"><button class="b pri" id="kb-journal" type="button">Jetzt übernehmen</button></div></section>`}
-  <section class="panel"><h2>Einnahmen insgesamt</h2>
-   <div class="kv"><div><span>Verkauft für</span><b>${eur(o.ges)}</b></div><div><span>Davon Spendenware, bleibt dem Laden</span><b>${eur(o.sp)}</b></div><div><span>Davon Ware von Verkäufern</span><b>${eur(o.vk)}</b></div><div><span>An Verkäufer ausgezahlt</span><b>${eur(o.bez)}</b></div></div></section>
   <section><h3>Alle Einträge</h3><div class="tablewrap"><table><thead><tr><th>Datum</th><th>Was</th><th>Beschreibung</th><th>Beleg</th><th>Topf</th><th class="num">Betrag</th><th></th></tr></thead><tbody>
    ${S.kb.slice().reverse().map(zeile).join("")||`<tr><td colspan="7" class="empty">Noch keine Einträge. Verkäufe und Auszahlungen an Personen rechnet die Kasse selbst, die musst du hier nicht eintragen.</td></tr>`}</tbody></table></div></section>
   </div>`;
