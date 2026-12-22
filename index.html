@@ -1169,7 +1169,7 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
    </section>
    <section class="panel"><h2>Eintragen</h2>
     <form id="kb-form" class="stack" autocomplete="off">
-     <label class="f" for="kb-art">Was ist passiert?<select id="kb-art">${Object.entries(KB_ART).filter(([k])=>k!=="start").map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
+     <label class="f" for="kb-art">Was ist passiert?<select id="kb-art">${Object.entries(KB_ART).filter(([k])=>k!=="start"&&k!=="ext_aus").map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
      <label class="f" for="kb-zweck" id="kb-zweck-l">Wofür?<select id="kb-zweck">${Object.entries(KB_ZWECK).filter(([k])=>k!=="abgabe").map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
      <label class="f" for="kb-vk" id="kb-vk-l">Verkäufer auswählen<select id="kb-vk">${(()=>{const l=offeneVerkaeufer();return l.length?`<option value="">Bitte auswählen</option>`+l.map(o=>`<option value="${o.p.nr}" data-offen="${o.offen}">Nr. ${o.p.nr} ${h(o.p.name)}, ${eur(o.offen)} offen</option>`).join(""):`<option value="">Gerade ist niemandem etwas auszuzahlen</option>`})()}</select><small>ausgezahlt wird immer der ganze offene Betrag</small></label>
      <div class="fields" id="kb-wer-l"><label class="f" for="kb-wer">Wer?<input id="kb-wer" placeholder="z. B. Frau Kramer" list="kb-wer-dl"><datalist id="kb-wer-dl">${[...new Set(S.kb.filter(e=>e.wer).map(e=>e.wer))].map(w=>`<option value="${h(w)}">`).join("")}</datalist></label>
