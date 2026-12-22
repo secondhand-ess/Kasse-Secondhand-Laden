@@ -718,7 +718,9 @@ function vKasse(v){v.innerHTML=`
     </div>
     <div class="total"><span class="muted">Summe<span id="k-disc" class="dealnote"></span></span><span class="v" id="k-sum">0,00 €</span></div>
     <div class="fields"><label class="f" for="k-given">Gegeben<input id="k-given" inputmode="decimal" placeholder="0,00"><small>für das Rückgeld, freiwillig</small></label>
+      <label class="f" for="k-spende">Spende<input id="k-spende" inputmode="decimal" placeholder="0,00"><small>freiwillig, bleibt im Laden</small></label>
       <div class="f" style="justify-content:flex-end"><span>Rückgeld</span><b id="k-change" style="font:800 22px var(--f-display);color:var(--ink);text-transform:none;letter-spacing:0;padding-block:10px">0,00 €</b></div></div>
+    <div class="btns" id="k-restwrap" hidden><button class="b" id="k-rest" type="button">Rest ist Spende</button></div>
     <div class="btns"><button class="b pri" id="k-done" style="flex:1">Verkauf abschließen</button><button class="b" id="k-clear">Leeren</button></div>
     <div id="k-last"></div>
   </section>
@@ -735,7 +737,8 @@ function vKasse(v){v.innerHTML=`
   $("#k-deal-go").addEventListener("click",dealTotal);
   $("#k-deal").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();dealTotal()}});
   $("#k-deal-reset").addEventListener("click",()=>{for(const c of S.cart)c.vk=c.preis;kCart()});
-  $("#k-given").addEventListener("input",kSum);
+  $("#k-given").addEventListener("input",kSum);$("#k-spende").addEventListener("input",kSum);
+  $("#k-rest").onclick=()=>{const s=S.cart.reduce((a,c)=>a+(+c.vk||0),0),g=parseEur($("#k-given").value),sp=parseEur($("#k-spende").value)||0;const r=Math.round((g-s)*100)/100;if(r>0){$("#k-spende").value=r.toFixed(2).replace(".",",");kSum();toast(eur(r)+" als Spende eingetragen.")}};
   $("#k-clear").addEventListener("click",()=>{S.cart=[];S.dealOpen=false;kCart()});
   $("#k-done").addEventListener("click",finishSale);
   kResults();kCart();kLast();setTimeout(()=>$("#k-code")&&$("#k-code").focus(),50)}
@@ -763,7 +766,8 @@ function dealTotal(){const T=parseEur($("#k-deal").value);if(!S.cart.length)retu
 function kSum(){const s=S.cart.reduce((a,c)=>a+(+c.vk||0),0);$("#k-sum").textContent=eur(s);
   const orig=S.cart.reduce((a,c)=>a+c.preis,0),dd=Math.round((orig-s)*100)/100;$("#k-disc").textContent=dd>0?` Etikett ${eur(orig)}, Nachlass ${eur(dd)}`:"";
   const g=parseEur($("#k-given").value);
-  $("#k-change").textContent=!isNaN(g)&&g>0?eur(Math.round((g-s)*100)/100):"0,00 €";$("#k-done").disabled=!S.cart.length;
+  const sp=parseEur($("#k-spende").value)||0;const ch=!isNaN(g)&&g>0?Math.round((g-s-sp)*100)/100:0;
+  $("#k-change").textContent=eur(ch);$("#k-change").style.color=ch<0?"var(--bad)":"var(--ink)";$("#k-restwrap").hidden=!(ch>0&&S.cart.length);$("#k-done").disabled=!S.cart.length;
   const tg=$("#k-dealtog");tg.hidden=!S.cart.length;tg.textContent=S.dealOpen?"Verhandeln schließen":"Preis verhandelt?";tg.setAttribute("aria-expanded",S.dealOpen?"true":"false");
   $("#k-dealwrap").hidden=!(S.dealOpen&&S.cart.length)}
 function kLast(){const box=$("#k-last");if(!box)return;const b=S.last;if(!b){box.innerHTML="";return}
@@ -775,13 +779,15 @@ async function finishSale(){if(!S.cart.length)return;
   const now=new Date(),iso=now.toISOString(),nr=belegNr(now),id="Q"+nr;
   const items=S.cart.map(c=>({code:c.code,nr:c.nr,pos:c.pos,bez:c.bez,gr:c.gr,preis:c.preis,vk:+c.vk||0,art:c.art}));
   const summe=Math.round(items.reduce((a,c)=>a+c.vk,0)*100)/100;const g=parseEur($("#k-given").value);
-  const beleg={nr,zeit:iso,items,summe,gegeben:isNaN(g)?null:g,storniert:false};
+  const sp=parseEur($("#k-spende").value);const spende=isFinite(sp)&&sp>0?sp:0;
+  if(!isNaN(g)&&g>0&&Math.round((g-summe-spende)*100)<0){toast("Gegeben ist weniger als Summe und Spende zusammen.");return}
+  const beleg={nr,zeit:iso,items,summe,gegeben:isNaN(g)?null:g,storniert:false};if(spende)beleg.spende=spende;
   const btn=$("#k-done");btn.disabled=true;
   try{
     const byP={};for(const c of items){(byP[c.nr]=byP[c.nr]||{})[c.pos]={status:"verkauft",vk:c.vk,vkAm:iso,beleg:nr}}
     for(const nrP of Object.keys(byP))await write(()=>db.doc("personen/"+nrP).update({items:byP[nrP]}));
     await write(()=>db.doc("belege/"+id).set(beleg));
-    S.last={...beleg,id};S.cart=[];S.dealOpen=false;$("#k-given").value="";kCart();kResults();kLast();toast("Verkauf gebucht.")
+    S.last={...beleg,id};S.cart=[];S.dealOpen=false;$("#k-given").value="";$("#k-spende").value="";kCart();kResults();kLast();toast("Verkauf gebucht.")
   }catch(e){btn.disabled=false}}
 
 /* ---------- Annahme ---------- */
@@ -1099,8 +1105,8 @@ function receiptHtml(b){return `<div style="text-align:center"><b>${h(S.settings
   <div class="rl"><span>Quittung</span><span>${h(b.nr)}</span></div><div class="rl"><span>Datum</span><span>${b.zeit?dTime(b.zeit):"vor dem Kassensystem"}</span></div><hr>${b.id===BUCH_ID?`<div class="vorhint">Vor dem Kassensystem verkauft</div>`:""}
   ${b.items.map(i=>`<div class="rl"><span>${h(i.code)} ${h(i.bez)}${i.gr?" ("+h(i.gr)+")":""}${i.vk!==i.preis?`<br><span class="muted">statt ${eur(i.preis)}</span>`:""}</span><span>${eur(i.vk)}</span></div>`).join("")}<hr>
   ${(()=>{const o=b.items.reduce((a,i)=>a+(+i.preis||0),0),d=Math.round((o-b.summe)*100)/100;return d>0?`<div class="rl"><span>Nachlass</span><span>${eur(d)}</span></div>`:""})()}
-  <div class="rl"><b>Summe</b><b>${eur(b.summe)}</b></div>${b.gegeben?`<div class="rl"><span>Gegeben</span><span>${eur(b.gegeben)}</span></div><div class="rl"><span>Zurück</span><span>${eur(b.gegeben-b.summe)}</span></div>`:""}
-  <hr><div style="text-align:center" class="muted">Vielen Dank für deinen Einkauf!</div>`}
+  <div class="rl"><b>Summe</b><b>${eur(b.summe)}</b></div>${b.spende?`<div class="rl"><span>Spende</span><span>${eur(b.spende)}</span></div><div class="rl"><b>Bezahlt</b><b>${eur(b.summe+b.spende)}</b></div>`:""}${b.gegeben?`<div class="rl"><span>Gegeben</span><span>${eur(b.gegeben)}</span></div><div class="rl"><span>Zurück</span><span>${eur(b.gegeben-b.summe-(b.spende||0))}</span></div>`:""}
+  <hr><div style="text-align:center" class="muted">Vielen Dank für deinen Einkauf!${b.spende?"<br>Und danke für deine Spende!":""}</div>`}
 /* Feste Werte fuer den Bondrucker (80-mm-Rolle, druckt 72 mm): Breite, linker Rand, Vorschub bis zur Abrisskante */
 const BON={breite:66,links:3,vorschub:32};
 function printBon(inner,title){
@@ -1134,7 +1140,7 @@ function itemArt(i){const x=findItem(i.nr,i.pos);return x?x.art:(i.art||"auszahl
 /* Alles, was die Kasse bewegt, als Liste mit Zeitpunkt und Betrag (+ rein, minus raus) */
 function kassenBewegungen(){const ev=[];
   for(const b of S.belege){if(b.storniert||b.id===BUCH_ID||!b.zeit)continue;let sp=0,vk=0;for(const i of b.items){const v=+i.vk||0;if(itemArt(i)==="spende")sp+=v;else vk+=v}
-    ev.push({zeit:b.zeit,typ:"verkauf",betrag:r2(b.summe),spende:r2(sp),verk:r2(vk),teile:b.items.length,nr:b.nr})}
+    ev.push({zeit:b.zeit,typ:"verkauf",betrag:r2(b.summe),spende:r2(sp),verk:r2(vk),teile:b.items.length,nr:b.nr,kspende:r2(b.spende||0)})}
   const pay={};for(const x of allItems())if(x.status==="verkauft"&&x.art!=="spende"&&x.ausgezahlt&&x.ausgezahltAm){const k=x.nr+"|"+x.ausgezahltAm;(pay[k]=pay[k]||{zeit:x.ausgezahltAm,typ:"auszahlung",betrag:0,nr:x.nr,name:x.name,teile:0});pay[k].betrag=r2(pay[k].betrag-(+x.vk||0));pay[k].teile++}
   ev.push(...Object.values(pay));
   for(const e of S.kb){if(e.art==="rein")ev.push({zeit:e.zeit,typ:"rein",betrag:r2(e.betrag),e});else if(e.art==="raus")ev.push({zeit:e.zeit,typ:"raus",betrag:-r2(e.betrag),e});else if(e.art==="start")ev.push({zeit:e.zeit,typ:"start",betrag:r2(e.betrag),e});else if(e.art==="erstattet"&&e.topf==="kasse")ev.push({zeit:e.zeit,typ:"raus",betrag:-r2(e.betrag),e:{...e,text:"Erstattung an "+(e.wer||"")+(e.text?", "+e.text:"")}})}
@@ -1145,13 +1151,14 @@ function kbSchulden(){const m=new Map();for(const e of S.kb){if(e.art!=="ausgele
   const list=[...m.values()].filter(o=>Math.abs(o.betrag)>=0.005).sort((a,b)=>b.betrag-a.betrag);return {list,summe:r2(list.reduce((a,o)=>a+o.betrag,0))}}
 function kbUebersicht(){const it=allItems().filter(x=>x.status==="verkauft");let ges=0,sp=0,vk=0,bez=0;
   for(const x of it){const v=+x.vk||0;ges+=v;if(x.art==="spende")sp+=v;else{vk+=v;if(x.ausgezahlt)bez+=v}}
+  const ksp=S.belege.reduce((a,b)=>a+(!b.storniert&&b.spende?+b.spende:0),0);ges+=ksp;sp+=ksp;
   let ausg=0,ext=0;for(const e of S.kb){const b=+e.betrag||0;if(e.art==="ext_aus"){ausg+=b;ext-=b}else if(e.art==="ausgelegt")ausg+=b;else if(e.art==="ext_ein")ext+=b;else if(e.art==="raus"){if(e.zweck==="einkauf")ausg+=b;else if(e.zweck==="abgabe")ext+=b}else if(e.art==="erstattet"&&e.topf==="extern")ext-=b}
   return {ges:r2(ges),sp:r2(sp),vk:r2(vk),bez:r2(bez),offen:r2(vk-bez),ausg:r2(ausg),ext:r2(ext)}}
 const ymd=d=>{d=new Date(d);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 function tagesDaten(tag){const ev=kassenBewegungen();const von=new Date(tag+"T00:00:00").toISOString(),bis=new Date(new Date(tag+"T00:00:00").getTime()+864e5-1).toISOString();
   const heute=ev.filter(e=>e.zeit>=von&&e.zeit<=bis);const anfang=kassenSoll(new Date(new Date(von).getTime()-1).toISOString(),ev),ende=kassenSoll(bis,ev);
   const vk=heute.filter(e=>e.typ==="verkauf");const sum=f=>r2(f.reduce((a,e)=>a+e.betrag,0));
-  return {tag,anfang,ende,heute,quittungen:vk.length,teile:vk.reduce((a,e)=>a+e.teile,0),verkauf:sum(vk),spende:r2(vk.reduce((a,e)=>a+e.spende,0)),verk:r2(vk.reduce((a,e)=>a+e.verk,0)),
+  return {tag,anfang,ende,heute,quittungen:vk.length,teile:vk.reduce((a,e)=>a+e.teile,0),verkauf:sum(vk),spende:r2(vk.reduce((a,e)=>a+e.spende,0)),verk:r2(vk.reduce((a,e)=>a+e.verk,0)),kspende:r2(vk.reduce((a,e)=>a+e.kspende,0)),
     rein:heute.filter(e=>e.typ==="rein"),raus:heute.filter(e=>e.typ==="raus"),aus:heute.filter(e=>e.typ==="auszahlung"),start:heute.filter(e=>e.typ==="start")}}
 function vKassenbuch(v){if(!S.kbUnlocked)return vPin(v,"Kassenbuch",()=>{S.kbUnlocked=true});kbJournalFix();if(!S.kbTag)S.kbTag=ymd(new Date());v.innerHTML=`<div id="kb-root"></div>`;kbRender()}
 function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersicht(),sch=kbSchulden(),soll=kassenSoll(),hatStart=S.kb.some(e=>e.art==="start");
@@ -1216,7 +1223,8 @@ function tagesBonHtml(T,zaehl){const L=(a,b,bold)=>bold?`<div class="rl"><b>${a}
   <div style="text-align:center"><b>Tagesabrechnung</b><br>${new Date(T.tag+"T12:00:00").toLocaleDateString("de-DE",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"})}</div><hr>`;
   x+=L(`Verkäufe (${T.quittungen} Quittungen, ${T.teile} Teile)`,eur(T.verkauf),true);
   if(T.verkauf)x+=`<div class="rl muted"><span>davon Spendenware</span><span>${eur(T.spende)}</span></div><div class="rl muted"><span>davon für Verkäufer</span><span>${eur(T.verk)}</span></div>`;
-  let bar=T.verkauf;const extra=T.rein.length||T.raus.length||T.aus.length;
+  let bar=T.verkauf;if(T.kspende){x+=L("Spenden an der Kasse","+ "+eur(T.kspende),true);bar=r2(bar+T.kspende)}
+  const extra=T.rein.length||T.raus.length||T.aus.length||T.kspende;
   if(extra){x+=`<hr>`;for(const e of T.rein){x+=L(h(e.e.text||"In die Kasse gelegt"),"+ "+eur(e.betrag));bar+=e.betrag}
     for(const e of T.raus){x+=L(h(e.e.text||KB_ZWECK[e.e.zweck]||"Aus der Kasse genommen")+(e.e.beleg?` (${h(e.e.beleg)})`:""),neg(e.betrag));bar+=e.betrag}
     for(const e of T.aus){x+=L(`Auszahlung Nr. ${h(e.nr)} ${h(e.name||"")}`,neg(e.betrag));bar+=e.betrag}
@@ -1297,7 +1305,7 @@ function pdfQuittung(b){const J=pdfLib();if(!J)return;
   const lines=[];const tmp=new J({unit:"mm",format:[80,200]});tmp.setFontSize(9);
   for(const i of b.items){const t=tmp.splitTextToSize(`${i.code}  ${i.bez}${i.gr?" ("+i.gr+")":""}`,50);if(i.vk!==i.preis)t.push("statt "+eurPdf(i.preis));lines.push({t,vk:i.vk})}
   const disc=Math.round((b.items.reduce((a,i)=>a+(+i.preis||0),0)-b.summe)*100)/100;
-  const H=75+lines.reduce((a,l)=>a+l.t.length*4.2+1.5,0)+(b.gegeben?10:0);
+  const H=75+lines.reduce((a,l)=>a+l.t.length*4.2+1.5,0)+(b.gegeben?10:0)+(b.spende?15:0);
   const doc=new J({unit:"mm",format:[80,Math.max(H,100)]});let y=12;
   doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(S.settings.name,40,y,{align:"center"});y+=5;
   doc.setFont("helvetica","normal");doc.setFontSize(8.5);if(S.settings.sub){doc.text(S.settings.sub,40,y,{align:"center"});y+=5}
@@ -1307,9 +1315,10 @@ function pdfQuittung(b){const J=pdfLib();if(!J)return;
   for(const l of lines){doc.text(l.t,6,y);doc.text(eurPdf(l.vk),74,y,{align:"right"});y+=l.t.length*4.2+1.5}
   doc.line(6,y-1,74,y-1);y+=5;if(disc>0){doc.text("Nachlass",6,y);doc.text(eurPdf(disc),74,y,{align:"right"});y+=5}doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Summe",6,y);doc.text(eurPdf(b.summe),74,y,{align:"right"});y+=6;
   doc.setFont("helvetica","normal");doc.setFontSize(9);
-  if(b.gegeben){doc.text("Gegeben",6,y);doc.text(eurPdf(b.gegeben),74,y,{align:"right"});y+=4.5;doc.text("Zurück",6,y);doc.text(eurPdf(b.gegeben-b.summe),74,y,{align:"right"});y+=6}
+  if(b.spende){doc.text("Spende",6,y);doc.text(eurPdf(b.spende),74,y,{align:"right"});y+=4.5;doc.setFont("helvetica","bold");doc.text("Bezahlt",6,y);doc.text(eurPdf(b.summe+b.spende),74,y,{align:"right"});doc.setFont("helvetica","normal");y+=6}
+  if(b.gegeben){doc.text("Gegeben",6,y);doc.text(eurPdf(b.gegeben),74,y,{align:"right"});y+=4.5;doc.text("Zurück",6,y);doc.text(eurPdf(b.gegeben-b.summe-(b.spende||0)),74,y,{align:"right"});y+=6}
   if(b.storniert){doc.setTextColor(180,30,30);doc.text("STORNIERT",40,y,{align:"center"});doc.setTextColor(0);y+=5}
-  doc.line(6,y,74,y);y+=6;doc.text("Vielen Dank für deinen Einkauf!",40,y,{align:"center"});
+  doc.line(6,y,74,y);y+=6;doc.text("Vielen Dank für deinen Einkauf!",40,y,{align:"center"});if(b.spende){y+=4.5;doc.text("Und danke für deine Spende!",40,y,{align:"center"})}
   saveFile(`Quittung_${b.nr}.pdf`,doc.output("blob"))}
 function pdfAbrechnung(p){const J=pdfLib();if(!J)return;const s=stats(p),it=itemsOf(p),doc=new J({unit:"mm",format:"a4"});let y=20;
   doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("Abrechnung Spender & Verkäufer",15,y);
