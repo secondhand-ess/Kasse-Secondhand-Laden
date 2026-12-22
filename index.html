@@ -1156,18 +1156,16 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
   const zeile=e=>{const pm=(e.art==="raus"||e.art==="ext_aus")?"−":(e.art==="start"?"=":"+");const topf=e.art==="ext_aus"||e.art==="ext_ein"?"außerhalb":"Kasse";
     return `<tr><td>${dTime(e.zeit)}</td><td>${h(KB_ART[e.art]||e.art)}${e.zweck&&e.art==="raus"?`<br><span class="muted">${h(KB_ZWECK[e.zweck]||"")}</span>`:""}</td><td>${h(e.text||"")}</td><td>${h(e.beleg||"")}</td><td>${topf}</td><td class="num"><b>${pm} ${eur(e.betrag)}</b></td><td><button type="button" class="b sm danger" data-del="${h(e.id)}">Löschen</button></td></tr>`};
   root.innerHTML=`<div class="stack" style="gap:18px">
-  ${hatStart?"":`<div class="panel" style="border-color:var(--tag)"><h3 style="margin:0">So fängst du an</h3><p class="hint">Zähl einmal das Geld in der Kasse und trag es unten als <b>Kasse gezählt</b> ein. Ab dann rechnet die Kasse von selbst weiter: Verkäufe kommen dazu, Auszahlungen an Personen und Entnahmen gehen ab.</p></div>`}
-  <div class="kv"><div class="hl"><span>In der Kasse müssten sein</span><b>${eur(soll)}</b></div><div><span>Davon noch an Verkäufer auszuzahlen</span><b>${eur(o.offen)}</b></div><div><span>Außerhalb der Kasse</span><b>${eur(o.ext)}</b></div></div>
-  ${o.offen>soll?`<p class="hint" style="color:var(--bad)">In der Kasse ist weniger Geld, als den Verkäufern noch zusteht. Es fehlen ${eur(o.offen-soll)}.</p>`:""}
+  <div class="kv"><div class="hl"><span>Noch an Verkäufer auszuzahlen</span><b>${eur(o.offen)}</b></div><div><span>Außerhalb der Kasse</span><b>${eur(o.ext)}</b></div></div>
   <div class="grid2">
    <section class="panel"><h2>Tagesabrechnung</h2>
-    <div class="fields"><label class="f" for="kb-tag">Tag<input id="kb-tag" type="date" value="${h(S.kbTag)}"></label><label class="f" for="kb-gez">Gezählt in der Kasse<input id="kb-gez" inputmode="decimal" placeholder="freiwillig" value="${isFinite(zaehl)?String(zaehl).replace(".",","):""}"><small>für die Differenz</small></label></div>
+    <div class="fields"><label class="f" for="kb-tag">Tag<input id="kb-tag" type="date" value="${h(S.kbTag)}"></label><label class="f" for="kb-gez">Gezählt in der Kasse<input id="kb-gez" inputmode="decimal" placeholder="freiwillig" value="${isFinite(zaehl)?String(zaehl).replace(".",","):""}"><small>nur das Geld vom Tag</small></label></div>
     <div class="receipt" id="kb-bon">${tagesBonHtml(T,zaehl)}</div>
-    <div class="btns"><button class="b pri" id="kb-print" type="button">Tagesabrechnung drucken</button>${T.tag===ymd(new Date())?`<button class="b" id="kb-take" type="button" hidden>Gezählten Betrag als Stand übernehmen</button>`:""}</div>
+    <div class="btns"><button class="b pri" id="kb-print" type="button">Tagesabrechnung drucken</button></div>
    </section>
    <section class="panel"><h2>Eintragen</h2>
     <form id="kb-form" class="stack" autocomplete="off">
-     <label class="f" for="kb-art">Was ist passiert?<select id="kb-art">${Object.entries(KB_ART).map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
+     <label class="f" for="kb-art">Was ist passiert?<select id="kb-art">${Object.entries(KB_ART).filter(([k])=>k!=="start").map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
      <label class="f" for="kb-zweck" id="kb-zweck-l">Wofür?<select id="kb-zweck">${Object.entries(KB_ZWECK).map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select></label>
      <div class="fields"><label class="f" for="kb-betrag">Betrag<input id="kb-betrag" inputmode="decimal" placeholder="0,00"><small>in Euro</small></label><label class="f" for="kb-beleg">Beleg<input id="kb-beleg" placeholder="z. B. Beleg 12"><small>freiwillig</small></label></div>
      <label class="f" for="kb-text">Beschreibung<input id="kb-text" placeholder="z. B. Kleiderbügel, Wechselgeld"><small>freiwillig</small></label>
@@ -1182,13 +1180,12 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
    ${S.kb.slice().reverse().map(zeile).join("")||`<tr><td colspan="7" class="empty">Noch keine Einträge. Verkäufe und Auszahlungen an Personen rechnet die Kasse selbst, die musst du hier nicht eintragen.</td></tr>`}</tbody></table></div></section>
   </div>`;
   const art=$("#kb-art"),zw=$("#kb-zweck-l"),hint=$("#kb-hint");
-  const upd=()=>{zw.hidden=art.value!=="raus";hint.textContent={start:"Trag ein, wie viel Bargeld gerade wirklich in der Kasse ist. Ab hier rechnet die Kasse neu.",rein:"Zum Beispiel Wechselgeld, das in die Kasse kommt.",raus:"Zum Beispiel Geld für einen Einkauf oder Überschuss, der abgegeben wird. Auszahlungen an Personen bucht ihr im Profil der Person.",ext_aus:"Ein Einkauf, der nicht aus der Kasse bezahlt wurde, zum Beispiel vom Preisgeld.",ext_ein:"Geld, das nicht in die Kasse geht, zum Beispiel ein Preisgeld."}[art.value]};
+  const upd=()=>{zw.hidden=art.value!=="raus";hint.textContent={rein:"Zum Beispiel Wechselgeld, das in die Kasse kommt.",raus:"Zum Beispiel Geld für einen Einkauf oder Überschuss, der abgegeben wird. Auszahlungen an Personen bucht ihr im Profil der Person.",ext_aus:"Ein Einkauf, der nicht aus der Kasse bezahlt wurde, zum Beispiel vom Preisgeld.",ext_ein:"Geld, das nicht in die Kasse geht, zum Beispiel ein Preisgeld."}[art.value]};
   art.onchange=upd;upd();
   $("#kb-tag").onchange=e=>{S.kbTag=e.target.value||ymd(new Date());kbRender()};
-  const gez=()=>{const z=parseEur($("#kb-gez").value);$("#kb-bon").innerHTML=tagesBonHtml(T,z);const tk=$("#kb-take");if(tk)tk.hidden=!(isFinite(z)&&r2(z)!==T.ende)};
+  const gez=()=>{const z=parseEur($("#kb-gez").value);$("#kb-bon").innerHTML=tagesBonHtml(T,z);};
   $("#kb-gez").oninput=gez;gez();
   $("#kb-print").onclick=()=>printBon(tagesBonHtml(T,parseEur($("#kb-gez").value)),"Tagesabrechnung "+dDate(T.tag+"T12:00:00"));
-  const tk=$("#kb-take");if(tk)tk.onclick=e=>arm(e.currentTarget,()=>kbSave({art:"start",betrag:parseEur($("#kb-gez").value),text:"Bei der Tagesabrechnung gezählt",zeit:new Date().toISOString()}));
   $("#kb-form").addEventListener("submit",async e=>{e.preventDefault();const b=parseEur($("#kb-betrag").value);if(!isFinite(b)||(b<=0&&art.value!=="start")){toast("Bitte einen Betrag eintragen.");$("#kb-betrag").focus();return}
     const d=$("#kb-datum").value,now=new Date();let zeit=now.toISOString();if(d&&d!==ymd(now))zeit=new Date(d+"T18:00:00").toISOString();
     if(await kbSave({art:art.value,zweck:art.value==="raus"?$("#kb-zweck").value:null,betrag:b,beleg:$("#kb-beleg").value.trim(),text:$("#kb-text").value.trim(),zeit}))toast("Eingetragen.")});
@@ -1199,15 +1196,14 @@ async function kbSave(o){const id="K"+Date.now().toString(36)+Math.random().toSt
 function tagesBonHtml(T,zaehl){const L=(a,b,bold)=>bold?`<div class="rl"><b>${a}</b><b>${b}</b></div>`:`<div class="rl"><span>${a}</span><span>${b}</span></div>`;
   const neg=n=>"− "+eur(Math.abs(n));let x=`<div style="text-align:center"><b>${h(S.settings.name)}</b><br><span class="muted">${h(S.settings.sub)}</span></div><hr>
   <div style="text-align:center"><b>Tagesabrechnung</b><br>${new Date(T.tag+"T12:00:00").toLocaleDateString("de-DE",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"})}</div><hr>`;
-  x+=L("Kasse am Morgen",eur(T.anfang));
-  if(T.start.length)x+=`<div class="muted">Heute neu gezählt: ${T.start.map(e=>eur(e.betrag)).join(", ")}</div>`;
-  x+=`<hr>`+L(`Verkäufe (${T.quittungen} Quittungen, ${T.teile} Teile)`,"+ "+eur(T.verkauf));
+  x+=L(`Verkäufe (${T.quittungen} Quittungen, ${T.teile} Teile)`,eur(T.verkauf),true);
   if(T.verkauf)x+=`<div class="rl muted"><span>davon Spendenware</span><span>${eur(T.spende)}</span></div><div class="rl muted"><span>davon für Verkäufer</span><span>${eur(T.verk)}</span></div>`;
-  for(const e of T.rein)x+=L(h(e.e.text||"In die Kasse gelegt"),"+ "+eur(e.betrag));
-  for(const e of T.raus)x+=L(h(e.e.text||KB_ZWECK[e.e.zweck]||"Aus der Kasse genommen")+(e.e.beleg?` (${h(e.e.beleg)})`:""),neg(e.betrag));
-  for(const e of T.aus)x+=L(`Auszahlung Nr. ${h(e.nr)} ${h(e.name||"")}`,neg(e.betrag));
-  x+=`<hr>`+L("In der Kasse müssten sein",eur(T.ende),true);
-  if(isFinite(zaehl)){const d=r2(zaehl-T.ende);x+=L("Gezählt",eur(zaehl))+L("Differenz",(d>0?"+ ":d<0?"− ":"")+eur(Math.abs(d)),true)}
+  let bar=T.verkauf;const extra=T.rein.length||T.raus.length||T.aus.length;
+  if(extra){x+=`<hr>`;for(const e of T.rein){x+=L(h(e.e.text||"In die Kasse gelegt"),"+ "+eur(e.betrag));bar+=e.betrag}
+    for(const e of T.raus){x+=L(h(e.e.text||KB_ZWECK[e.e.zweck]||"Aus der Kasse genommen")+(e.e.beleg?` (${h(e.e.beleg)})`:""),neg(e.betrag));bar+=e.betrag}
+    for(const e of T.aus){x+=L(`Auszahlung Nr. ${h(e.nr)} ${h(e.name||"")}`,neg(e.betrag));bar+=e.betrag}
+    bar=r2(bar);x+=L("Einnahmen in bar",eur(bar),true)}
+  if(isFinite(zaehl)){const d=r2(zaehl-bar);x+=`<hr>`+L("Gezählt",eur(zaehl),true)+L(d>0?"Mehr in der Kasse (Spende)":d<0?"Fehlbetrag":"Differenz",(d>0?"+ ":d<0?"− ":"")+eur(Math.abs(d)),true)}
   x+=`<hr><div class="muted">Erstellt am ${dTime(new Date().toISOString())}</div><div style="margin-top:6mm" class="rl"><span>Unterschrift</span><span>______________</span></div>`;
   return x}
 
