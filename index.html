@@ -1175,7 +1175,7 @@ function kbRender(){const root=$("#kb-root");if(!root)return;const o=kbUebersich
    </section>
   </div>
   <section class="panel"><h2>Einnahmen insgesamt</h2>
-   <div class="kv"><div><span>Verkauft für</span><b>${eur(o.ges)}</b></div><div><span>Davon Spendenware, bleibt dem Laden</span><b>${eur(o.sp)}</b></div><div><span>Davon Ware von Verkäufern</span><b>${eur(o.vk)}</b></div><div><span>An Verkäufer ausgezahlt</span><b>${eur(o.bez)}</b></div><div><span>Für den Laden ausgegeben</span><b>${eur(o.ausg)}</b></div></div></section>
+   <div class="kv"><div><span>Verkauft für</span><b>${eur(o.ges)}</b></div><div><span>Davon Spendenware, bleibt dem Laden</span><b>${eur(o.sp)}</b></div><div><span>Davon Ware von Verkäufern</span><b>${eur(o.vk)}</b></div><div><span>An Verkäufer ausgezahlt</span><b>${eur(o.bez)}</b></div></div></section>
   <section><h3>Alle Einträge</h3><div class="tablewrap"><table><thead><tr><th>Datum</th><th>Was</th><th>Beschreibung</th><th>Beleg</th><th>Topf</th><th class="num">Betrag</th><th></th></tr></thead><tbody>
    ${S.kb.slice().reverse().map(zeile).join("")||`<tr><td colspan="7" class="empty">Noch keine Einträge. Verkäufe und Auszahlungen an Personen rechnet die Kasse selbst, die musst du hier nicht eintragen.</td></tr>`}</tbody></table></div></section>
   </div>`;
